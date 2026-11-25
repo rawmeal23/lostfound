@@ -1,6 +1,10 @@
 # User-uploaded photos (keep the folder, not the files)
 uploads/*
 !uploads/gitkeep
+!uploads/.htaccess
+
+# Database login for this computer or server (never commit passwords)
+config/config.local.php
 
 # OS / editor junk
 .DS_Store

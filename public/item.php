@@ -116,6 +116,7 @@ require __DIR__ . '/../templates/header.php';
                 <?= csrf_field() ?>
                 <div class="field">
                   <label for="proof">Claim details and proof</label>
+                  <span class="meta">Describe things only the owner would know (marks, contents, serial number). The admin checks them against private details from the finder.</span>
                   <textarea id="proof" name="proof" rows="4" required></textarea>
                 </div>
                 <button class="btn" style="margin-top:12px">Submit claim</button>
@@ -124,6 +125,33 @@ require __DIR__ . '/../templates/header.php';
           </div>
         </div>
       </div>
+      <?php
+      // Only the owner sees suggestions for their own report.
+      $matches = $is_owner ? items_possible_matches((int) $item['id'], (int) $user['id']) : [];
+      ?>
+      <?php if ($matches !== []): ?>
+        <div class="matches">
+          <h2>Possible matches</h2>
+          <p class="meta">Approved <?= $item['type'] === 'lost' ? 'found items' : 'lost reports' ?> in the same category that fit your dates.</p>
+          <div class="grid">
+            <?php foreach ($matches as $match): ?>
+              <a class="item-card" href="item.php?id=<?= (int) $match['id'] ?>">
+                <?php if (!empty($match['photo_path'])): ?>
+                  <img src="<?= e((string) $match['photo_path']) ?>" alt="">
+                <?php else: ?>
+                  <div class="item-photo-placeholder"></div>
+                <?php endif; ?>
+                <div class="body">
+                  <span class="badge <?= e((string) $match['type']) ?>"><?= e((string) $match['type']) ?></span>
+                  <h3><?= e((string) $match['title']) ?></h3>
+                  <p class="meta"><?= e((string) $match['location_name']) ?></p>
+                  <p class="match-reason"><?= e((string) $match['reason']) ?></p>
+                </div>
+              </a>
+            <?php endforeach; ?>
+          </div>
+        </div>
+      <?php endif; ?>
     <?php endif; ?>
   </div></section>
 </main>

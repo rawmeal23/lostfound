@@ -1,0 +1,149 @@
+/* ============================================================
+   MODERN LOOK: loaded last, so it refines the other stylesheets.
+   Navy + classic blue + white. Yellow stays only on the
+   "I lost something" button and the step numbers.
+   EDIT HERE: delete this file (and its <link> in templates/header.php)
+   to go back to the plain look.
+   ============================================================ */
+
+html{scroll-behavior:smooth}
+body{-webkit-font-smoothing:antialiased}
+::selection{background:#cfe0ff;color:var(--primary-dark)}
+
+/* ---- Header ---- */
+/* Do not add backdrop-filter or transform here: they trap the fixed side menu inside the header. */
+.site-header{background:linear-gradient(90deg,var(--primary-dark),var(--primary))}
+.brand span{letter-spacing:.2px}
+.brand img{box-shadow:0 0 0 3px rgba(255,255,255,.25)}
+
+/* ---- Buttons ---- */
+.btn{box-shadow:0 2px 6px rgba(8,22,80,.18);letter-spacing:.2px}
+.btn:active{transform:translateY(0);box-shadow:none}
+.btn.ghost{box-shadow:none}
+.btn.small{box-shadow:none}
+.btn.alt{box-shadow:0 6px 18px rgba(242,183,5,.35)}
+
+/* ---- Page titles: soft shapes on the navy bar ---- */
+.page-head{
+  position:relative;overflow:hidden;
+  background:
+    radial-gradient(circle at 88% 20%,rgba(30,92,198,.55),transparent 42%),
+    radial-gradient(circle at 8% 120%,rgba(255,255,255,.12),transparent 40%),
+    linear-gradient(135deg,var(--primary-dark),var(--primary));
+}
+.page-head h1{font-size:clamp(1.6rem,3.4vw,2.3rem);letter-spacing:-.3px}
+
+/* ---- Section titles get a small blue bar ---- */
+.section-title h2{font-size:clamp(1.5rem,3vw,2rem);letter-spacing:-.3px}
+.section-title h2::after{
+  content:"";display:block;width:56px;height:4px;border-radius:4px;margin:10px auto 0;
+  background:linear-gradient(90deg,var(--accent),#7fb0ff);
+}
+
+/* ---- Home hero ---- */
+.eyebrow{
+  display:inline-block;margin-bottom:18px;padding:6px 16px;border-radius:99px;
+  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);
+  font-size:.82rem;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;
+}
+.page-home .hero{position:relative}
+.page-home .hero::before{
+  content:"";position:absolute;inset:auto 0 0 0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.4),transparent);
+}
+.page-home .hero h1{letter-spacing:-.8px}
+.page-home .hero-actions .btn{padding:14px 28px;font-size:1.05rem}
+.page-home .searchbar{padding:10px;border-radius:14px}
+.page-home .searchbar .btn{border-radius:10px}
+
+/* ---- Steps: connected cards ---- */
+.steps{counter-reset:none;position:relative}
+.step{transition:transform .2s,box-shadow .2s;position:relative}
+.step:hover{transform:translateY(-4px);box-shadow:0 16px 30px rgba(8,22,80,.16)}
+.step .num{box-shadow:0 6px 14px rgba(242,183,5,.45);font-size:1.15rem}
+@media(min-width:900px){
+  .step:not(:last-child)::after{
+    content:"";position:absolute;top:44px;left:calc(50% + 34px);width:calc(100% - 48px);
+    border-top:3px dotted rgba(30,92,198,.45);z-index:0;
+  }
+  .page-home .step:not(:last-child)::after{border-top-color:rgba(255,255,255,.45)}
+}
+
+/* ---- Category chips ---- */
+.chip{box-shadow:0 2px 6px rgba(8,22,80,.08);transition:transform .15s,background .15s,color .15s,border-color .15s}
+.chip:hover{transform:translateY(-2px);background:var(--primary);color:#fff;border-color:var(--primary)}
+
+/* ---- Item cards: photo on top, label on the photo ---- */
+.item-card{position:relative;border-radius:16px;border:1px solid var(--line);box-shadow:0 4px 14px rgba(8,22,80,.07)}
+.item-card img,.item-card .item-photo-placeholder{transition:transform .35s ease}
+.item-card:hover img{transform:scale(1.05)}
+.item-card .item-photo-placeholder{
+  height:170px;
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 24 24' fill='none' stroke='%231e5cc6' stroke-opacity='.45' stroke-width='1.6' stroke-linecap='round'><circle cx='11' cy='11' r='7'/><path d='M20 20l-3.5-3.5'/></svg>") center/54px no-repeat,
+    linear-gradient(135deg,#e3ecfb,#f4f8ff);
+}
+.item-card img{height:170px}
+.item-card .badge{
+  position:absolute;top:12px;left:12px;margin:0;padding:4px 12px;
+  box-shadow:0 4px 10px rgba(0,0,0,.25);letter-spacing:.6px;
+}
+.item-card{overflow:hidden}
+.item-card .body{padding:16px 18px 18px}
+.item-card h3{font-size:1.1rem;color:var(--primary-dark)}
+.match-reason{margin:8px 0 0;font-size:.82rem;font-weight:700;color:var(--accent-dark)}
+
+/* ---- Possible matches (item page) ---- */
+.matches{margin-top:36px;padding-top:28px;border-top:1px solid var(--line)}
+.matches h2{margin-bottom:4px}
+.matches .meta{margin:0 0 18px}
+
+/* ---- Panels and forms ---- */
+.panel{border-radius:16px;border:1px solid var(--line);position:relative}
+.panel::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;border-radius:16px 16px 0 0;background:linear-gradient(90deg,var(--primary),var(--accent))}
+.login-page .panel::before{display:block}
+input,select,textarea{border-color:#c4d2e8;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px rgba(30,92,198,.18)}
+label{color:var(--primary-dark)}
+.msg{border-radius:12px}
+
+/* ---- Filters on Browse ---- */
+.filters{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 6px 18px rgba(8,22,80,.06)}
+
+/* ---- Item page ---- */
+.detail img{box-shadow:0 18px 40px rgba(8,22,80,.2)}
+.detail dl{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.detail dt{color:var(--primary)}
+.detail h1{color:var(--primary-dark)}
+
+/* ---- Tables and badges ---- */
+table{border-radius:14px;overflow:hidden;border-collapse:separate;border-spacing:0}
+th{font-size:.82rem;letter-spacing:.6px;text-transform:uppercase}
+tbody tr:last-child td{border-bottom:0}
+.badge{letter-spacing:.5px}
+.admin-table tr.needs-action td:first-child{box-shadow:inset 5px 0 0 var(--accent)}
+.item-details{margin:8px 0}
+.item-details summary,.admin-table details summary{cursor:pointer;color:var(--accent-dark);font-weight:600}
+.item-details p{margin:8px 0 0}
+.filter-tab{transition:transform .12s,background .12s}
+.filter-tab:hover{transform:translateY(-1px)}
+
+/* ---- Notifications ---- */
+.notice-list li{border-radius:14px;box-shadow:0 3px 10px rgba(8,22,80,.05)}
+
+/* ---- Footer ---- */
+.site-footer{background:linear-gradient(180deg,var(--primary),var(--primary-dark))}
+.site-footer h4{letter-spacing:.4px}
+
+/* ---- Entrance animation (added by assets/js/ui.js) ---- */
+.js-reveal{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s ease}
+.js-reveal.is-visible{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .js-reveal{opacity:1;transform:none;transition:none}
+  .item-card img,.item-card:hover img,.step,.chip,.btn{transition:none;transform:none}
+}
+
+/* ---- Admin: private details and the remove form ---- */
+.private-box{background:#eef4fe;border-left:4px solid var(--accent);border-radius:8px;padding:10px 12px;margin:8px 0 0;font-size:.92rem}
+.reason-input{flex:1 1 220px;min-width:0;padding:7px 10px;font-size:.9rem}

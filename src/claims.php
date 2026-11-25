@@ -17,7 +17,7 @@ function claim_create(int $item_id, int $claimant_id, string $proof): array
 
     try {
         $item_statement = $connection->prepare(
-            'SELECT user_id, status, type FROM items WHERE id = :id FOR UPDATE'
+            'SELECT user_id, status, type, title FROM items WHERE id = :id FOR UPDATE'
         );
         $item_statement->execute(['id' => $item_id]);
         $item = $item_statement->fetch();
@@ -72,6 +72,13 @@ function claim_create(int $item_id, int $claimant_id, string $proof): array
             'actor_user_id' => $claimant_id,
             'claim_date' => $claim_date,
         ]);
+
+        // Tell the person who posted the found item that someone is claiming it.
+        notification_add(
+            $connection,
+            (int) $item['user_id'],
+            'Someone submitted a claim for your found item "' . $item['title'] . '". The admin will review it.'
+        );
         $connection->commit();
 
         return ['ok' => true, 'errors' => [], 'id' => $claim_id];
@@ -153,6 +160,39 @@ function claim_review(int $claim_id, int $admin_id, string $decision): array
             }
         }
 
+        // When one claim is approved, the other pending claims for the same item
+        // can no longer be approved. Close them now, so they do not stay pending forever.
+        if ($decision === 'approved') {
+            $others = $connection->prepare(
+                "SELECT id, claimant_id, created_at FROM claims
+                 WHERE item_id = :item_id AND status = 'pending' AND id <> :id FOR UPDATE"
+            );
+            $others->execute(['item_id' => (int) $claim['item_id'], 'id' => $claim_id]);
+            foreach ($others->fetchAll() as $other) {
+                $close = $connection->prepare(
+                    "UPDATE claims SET status = 'rejected', reviewed_by = :admin_id, reviewed_at = CURRENT_TIMESTAMP
+                     WHERE id = :id AND status = 'pending'"
+                );
+                $close->execute(['admin_id' => $admin_id, 'id' => (int) $other['id']]);
+                $other_log = $connection->prepare(
+                    "INSERT INTO item_logs (item_id, claim_id, actor_user_id, event_type, claim_date, details)
+                     VALUES (:item_id, :claim_id, :actor_user_id, 'claim_rejected', :claim_date, :details)"
+                );
+                $other_log->execute([
+                    'item_id' => (int) $claim['item_id'],
+                    'claim_id' => (int) $other['id'],
+                    'actor_user_id' => $admin_id,
+                    'claim_date' => $other['created_at'],
+                    'details' => 'Closed automatically: another claim for this item was approved',
+                ]);
+                notification_add(
+                    $connection,
+                    (int) $other['claimant_id'],
+                    'Your claim for "' . $item['title'] . '" was not approved because another claim was approved first.'
+                );
+            }
+        }
+
         $event_type = $decision === 'approved' ? 'claim_approved' : 'claim_rejected';
         $log = $connection->prepare(
             'INSERT INTO item_logs
@@ -203,4 +243,44 @@ function claims_by_user(int $user_id): array
     $statement->execute(['user_id' => $user_id]);
 
     return $statement->fetchAll();
+}
+
+/*
+ * Close every pending claim of one item (the item was removed or withdrawn).
+ * Runs inside the caller's transaction. Each claim becomes rejected, the history
+ * gets a claim_rejected line, and the claimant gets $notice.
+ * $reviewer_id is the admin who did it, or null when the finder did it.
+ * Returns how many claims were closed.
+ */
+function claims_close_pending(PDO $connection, int $item_id, int $actor_id, ?int $reviewer_id, string $details, string $notice): int
+{
+    $pending = $connection->prepare(
+        "SELECT id, claimant_id, created_at FROM claims
+         WHERE item_id = :item_id AND status = 'pending' FOR UPDATE"
+    );
+    $pending->execute(['item_id' => $item_id]);
+    $rows = $pending->fetchAll();
+
+    foreach ($rows as $row) {
+        $close = $connection->prepare(
+            "UPDATE claims SET status = 'rejected', reviewed_by = :reviewed_by, reviewed_at = CURRENT_TIMESTAMP
+             WHERE id = :id AND status = 'pending'"
+        );
+        $close->execute(['reviewed_by' => $reviewer_id, 'id' => (int) $row['id']]);
+
+        $log = $connection->prepare(
+            "INSERT INTO item_logs (item_id, claim_id, actor_user_id, event_type, claim_date, details)
+             VALUES (:item_id, :claim_id, :actor_user_id, 'claim_rejected', :claim_date, :details)"
+        );
+        $log->execute([
+            'item_id' => $item_id,
+            'claim_id' => (int) $row['id'],
+            'actor_user_id' => $actor_id,
+            'claim_date' => $row['created_at'],
+            'details' => $details,
+        ]);
+        notification_add($connection, (int) $row['claimant_id'], $notice);
+    }
+
+    return count($rows);
 }

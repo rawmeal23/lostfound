@@ -376,6 +376,7 @@ CREATE TABLE items (
   type ENUM('lost','found') NOT NULL,
   title VARCHAR(120) NOT NULL,
   description TEXT NOT NULL,
+  private_details TEXT NULL,            -- found items only: seen by the admin, never shown publicly
   location_note VARCHAR(150) NULL,
   date_lost DATE NULL,
   date_found DATE NULL,
@@ -439,6 +440,15 @@ CREATE TABLE notifications (          -- optional, build last
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE login_attempts (          -- failed logins, used to limit guessing
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  identifier VARCHAR(120) NOT NULL,
+  ip_address VARCHAR(45) NOT NULL,
+  attempted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_login_identifier (identifier, attempted_at),
+  INDEX idx_login_ip (ip_address, attempted_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 ```
 
 ## 13. Function contracts (do NOT change a signature; add a new function instead)
@@ -473,13 +483,19 @@ Conventions: functions never echo and never redirect. They return plain arrays. 
 | claims.php | `claim_create(int $item_id, int $claimant_id, string $proof): array` | `['ok','errors','id']` |
 | claims.php | `claims_by_user(int $user_id): array` | the user's claims with item titles |
 | claims.php | `claims_pending(): array` | pending claims with item and claimant |
-| claims.php | `claim_review(int $claim_id, int $admin_id, string $decision): array` | decision = `approved` or `rejected` |
+| claims.php | `claim_review(int $claim_id, int $admin_id, string $decision): array` | decision = `approved` or `rejected`; approving also closes the other pending claims for the same item (each claimant is told) |
 | items_admin.php | `items_admin_all(): array` | all reports with their claims, claimant school IDs, and claim statuses |
 | items_admin.php | `item_logs_all(): array` | append-only report, claim, outcome, and return events |
 | items_admin.php | `items_pending(): array` | items waiting for review |
 | items_admin.php | `item_set_status(int $id, string $status, int $admin_id): array` | allows pending -> approved/rejected and claimed -> returned |
 | items_admin.php | `item_record_outcome(int $id, int $admin_id, string $outcome): array` | after 3 months from date_lost, records found/never_found and archives the report |
-| items_admin.php | `dashboard_counts(): array` | counts per status and type |
+| items_admin.php | `dashboard_counts(): array` | counts per status and type: `['lost' => ['approved' => n, ...], 'found' => [...]]`; not used by a page yet, ready for the admin or home page |
+| items_admin.php | `item_admin_remove(int $item_id, int $admin_id, string $reason): array` | admin removes an APPROVED post (spam, wrong info): archived, pending claims closed and claimants told, the poster gets the reason, history `item_archived` |
+| items_admin.php | `item_release_claim(int $item_id, int $admin_id): array` | the approved claimant did not collect the item: claimed -> approved again, the approved claim becomes rejected, claimant is notified, history written (`claim_rejected`) |
+| items_member.php | `item_withdraw_found(int $item_id, int $user_id): array` | finder withdraws their own APPROVED found post (e.g. returned it themselves): archived, pending claims closed, history `report_withdrawn`; refused while status is `claimed` |
+| claims.php | `claims_close_pending(PDO $connection, int $item_id, int $actor_id, ?int $reviewer_id, string $details, string $notice): int` | internal helper: closes all pending claims of an item inside the caller's transaction |
+| auth.php | `login_throttle_wait(string $identifier): int`, `login_throttle_fail(string $identifier): void`, `login_throttle_reset(string $identifier): void` | 5 wrong tries per account or 60 per computer lock login for 15 minutes (uses `login_attempts`; falls back to a session limit if the table is missing) |
+| items_member.php | `items_possible_matches(int $item_id, int $user_id, int $limit = 4): array` | suggestions for the owner of an approved report: opposite type, same category, dates that make sense, scored by same location and similar name; shown on item.php to the owner only |
 | items_admin.php | `admin_action_count(): int` | number of items that need admin action (pending reports, pending claims, claimed items waiting to be returned, lost reports ready for the three-month outcome); each item counted once, same rule as the note on admin.php |
 
 `items_search` filters (all optional): `q`, `type`, `category_id`, `location_id`, `date_from`, `date_to`. The Browse page does not show date boxes; it has one "When" menu (Any time, Last 7 days, Last 30 days, Last 3 months, Last 6 months) that browse.php turns into `date_from`.

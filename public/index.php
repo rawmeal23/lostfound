@@ -29,7 +29,8 @@ require __DIR__ . '/../templates/header.php';
 <main>
   <div class="hero" style="--hero-img: url('assets/images/hero.jpg')">
     <div class="container">
-      <h1>Lost something on campus? Found something?</h1>
+      <span class="eyebrow">LSPU Lost and Found</span>
+      <h1>Every lost item deserves a way back.</h1>
       <p>A central place for students, teachers, and school personnel to report lost belongings, post found items, and search for missing possessions.</p>
       <div class="hero-actions">
         <a class="btn alt" href="report.php?type=lost">I lost something</a>

@@ -39,7 +39,9 @@ $nav_attr = static fn (string $section): string => $section === $nav_current ? '
   <link rel="stylesheet" href="assets/css/polish.css">
   <link rel="stylesheet" href="assets/css/nav.css">
   <link rel="stylesheet" href="assets/css/theme.css">
+  <link rel="stylesheet" href="assets/css/modern.css">
   <script src="assets/js/nav.js" defer></script>
+  <script src="assets/js/ui.js" defer></script>
 </head>
 <body<?= isset($body_class) ? ' class="' . e((string) $body_class) . '"' : '' ?>>
 <!-- CHANGE: Use shared navigation for the protected PHP pages. -->

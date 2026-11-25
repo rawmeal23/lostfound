@@ -13,12 +13,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $identifier = $_POST['id_or_email'] ?? '';
     $password = $_POST['password'] ?? '';
 
-    if (is_string($identifier) && is_string($password) && login_user(trim($identifier), $password)) {
+    // Wrong guesses are limited: 5 wrong tries for one account (or 20 from one computer)
+    // lock the login for 15 minutes. See login_throttle_wait() in src/auth.php.
+    $identifier_text = is_string($identifier) ? trim($identifier) : '';
+    $wait_seconds = login_throttle_wait($identifier_text);
+    if ($wait_seconds > 0) {
+        $error_message = 'Too many wrong tries. Please wait ' . (int) ceil($wait_seconds / 60) . ' minute(s) and try again.';
+    } elseif (is_string($identifier) && is_string($password) && login_user($identifier_text, $password)) {
+        login_throttle_reset($identifier_text);
         $user = current_user();
         redirect($user !== null && $user['role'] === 'admin' ? 'admin.php' : 'index.php');
+    } else {
+        login_throttle_fail($identifier_text);
+        $error_message = 'The school ID/email or password was not recognized.';
     }
-
-    $error_message = 'The school ID/email or password was not recognized.';
 }
 
 require __DIR__ . '/../templates/header.php';

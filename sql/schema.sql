@@ -34,6 +34,7 @@ CREATE TABLE items (
   type ENUM('lost','found') NOT NULL,
   title VARCHAR(120) NOT NULL,
   description TEXT NOT NULL,
+  private_details TEXT NULL,   -- found items only: seen by the admin, never shown publicly
   location_note VARCHAR(150) NULL,
   date_lost DATE NULL,
   date_found DATE NULL,
@@ -107,4 +108,13 @@ CREATE TABLE notifications (
   is_read TINYINT(1) NOT NULL DEFAULT 0,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE login_attempts (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  identifier VARCHAR(120) NOT NULL,
+  ip_address VARCHAR(45) NOT NULL,
+  attempted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_login_identifier (identifier, attempted_at),
+  INDEX idx_login_ip (ip_address, attempted_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

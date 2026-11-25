@@ -21,6 +21,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $result = item_set_status((int) $id, $_POST['status'], (int) $admin['id']);
         } elseif ($action === 'claim_status' && is_string($_POST['status'] ?? null)) {
             $result = claim_review((int) $id, (int) $admin['id'], $_POST['status']);
+        } elseif ($action === 'item_remove') {
+            $result = item_admin_remove((int) $id, (int) $admin['id'], is_string($_POST['reason'] ?? null) ? $_POST['reason'] : '');
+        } elseif ($action === 'item_release') {
+            $result = item_release_claim((int) $id, (int) $admin['id']);
         } elseif ($action === 'item_outcome' && is_string($_POST['outcome'] ?? null)) {
             $result = item_record_outcome((int) $id, (int) $admin['id'], $_POST['outcome']);
         }
@@ -159,6 +163,19 @@ require __DIR__ . '/../templates/header.php';
                 <strong><?= e((string) $item['title']) ?></strong>
                 <span class="meta"><?= e((string) $item['type']) ?></span>
                 <?php if ($needs_action($item)): ?><span class="action-flag">Needs action</span><?php endif; ?>
+                <span class="meta"><?= e((string) $item['category']) ?> &middot; <?= e((string) $item['location']) ?></span>
+                <!-- The admin compares the claimant's proof with these details. -->
+                <details class="item-details">
+                  <summary>Item details</summary>
+                  <p><?= nl2br(e((string) $item['description'])) ?></p>
+                  <?php if (!empty($item['private_details'])): ?>
+                    <p class="private-box"><strong>Private details (admin only)</strong><br><?= nl2br(e((string) $item['private_details'])) ?></p>
+                  <?php endif; ?>
+                  <?php if (!empty($item['location_note'])): ?><p class="meta">Place: <?= e((string) $item['location_note']) ?></p><?php endif; ?>
+                  <?php if ($item['kept_at'] !== null): ?><p class="meta">Kept at: <?= $item['kept_at'] === 'at_office' ? 'the office' : 'the finder' ?></p><?php endif; ?>
+                  <p class="meta">Posted by <?= e((string) $item['poster_name']) ?> (<?= e((string) $item['poster_school_id']) ?>)<br>
+                    <?= e((string) ($item['poster_contact'] ?: $item['poster_email'])) ?></p>
+                </details>
               </td>
               <td>
                 <span class="meta"><?= $item['type'] === 'lost' ? 'Lost on' : 'Found on' ?></span>
@@ -184,6 +201,7 @@ require __DIR__ . '/../templates/header.php';
                 <?php foreach ($item['claims'] as $claim): ?>
                   <div>
                     <strong><?= e((string) $claim['school_id']) ?></strong>
+                    <span class="meta"><?= e((string) $claim['full_name']) ?> &middot; <?= e((string) ($claim['contact_no'] ?: $claim['email'])) ?></span>
                     <span class="badge <?= e((string) $claim['status']) ?>"><?= e((string) $claim['status']) ?></span>
                     <details>
                       <summary>Claim proof</summary>
@@ -223,6 +241,21 @@ require __DIR__ . '/../templates/header.php';
                     <input type="hidden" name="id" value="<?= (int) $item['id'] ?>">
                     <input type="hidden" name="action" value="item_status">
                     <button class="btn small" name="status" value="returned">Mark returned</button>
+                  </form>
+                  <form method="post" action="admin.php" onsubmit="return confirm('The claimant did not collect it? The item becomes available again.');">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="id" value="<?= (int) $item['id'] ?>">
+                    <input type="hidden" name="action" value="item_release">
+                    <button class="btn small danger">Not collected - reopen</button>
+                  </form>
+                <?php elseif ($item['status'] === 'approved'): ?>
+                  <!-- Remove a post that should not be on the site (spam, wrong information). -->
+                  <form method="post" action="admin.php" onsubmit="return confirm('Remove this post from the site? The poster will be told the reason.');">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="id" value="<?= (int) $item['id'] ?>">
+                    <input type="hidden" name="action" value="item_remove">
+                    <input type="text" name="reason" maxlength="150" required placeholder="Reason (the poster will see it)" aria-label="Reason for removing this post" class="reason-input">
+                    <button class="btn small danger">Remove post</button>
                   </form>
                 <?php else: ?>
                   <span class="meta">No action available</span>

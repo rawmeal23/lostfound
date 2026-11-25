@@ -32,6 +32,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         redirect('my_posts.php');
     }
+    // The finder withdraws an approved found post (for example, they returned the item).
+    if (($_POST['action'] ?? '') === 'withdraw_found' && $item_id !== false && $item_id !== null) {
+        try {
+            $withdrawn = item_withdraw_found((int) $item_id, (int) $user['id']);
+        } catch (PDOException $exception) {
+            flash_set('error', 'The post could not be withdrawn. Ask the developer to import sql/upgrade_edit_delete.sql.');
+            redirect('my_posts.php');
+        }
+        if ($withdrawn['ok']) {
+            flash_set('success', 'Your found post was withdrawn.');
+        } else {
+            flash_set('error', implode(' ', $withdrawn['errors']));
+        }
+        redirect('my_posts.php');
+    }
     if (($_POST['action'] ?? '') === 'delete' && $item_id !== false && $item_id !== null) {
         try {
             $deleted = item_delete_own((int) $item_id, (int) $user['id']);
@@ -56,7 +71,7 @@ $page_title = 'My Posts | LSPU Lost and Found';
 // Short plain-English note shown under each status.
 $status_notes = [
     'pending' => 'Waiting for admin review. You can still edit or delete it.',
-    'approved' => 'Visible to everyone on the Browse page. If it is your lost item and you found it, press "I already found this item".',
+    'approved' => 'Visible to everyone on the Browse page. If it is your lost item and you found it, press "I already found this item". If it is a found item you no longer have, press "Withdraw post".',
     'rejected' => 'The admin did not approve this report.',
     'claimed' => 'A claim was approved. The office will hand over the item.',
     'returned' => 'This item was returned to its owner.',
@@ -129,6 +144,13 @@ require __DIR__ . '/../templates/header.php';
                       <input type="hidden" name="id" value="<?= (int) $item['id'] ?>">
                       <input type="hidden" name="action" value="found_by_owner">
                       <button class="btn small">I already found this item</button>
+                    </form>
+                  <?php elseif ($item['status'] === 'approved' && $item['type'] === 'found'): ?>
+                    <form method="post" action="my_posts.php" onsubmit="return confirm('Withdraw this found post? It will be removed from the site, and any claims on it are closed.');">
+                      <?= csrf_field() ?>
+                      <input type="hidden" name="id" value="<?= (int) $item['id'] ?>">
+                      <input type="hidden" name="action" value="withdraw_found">
+                      <button class="btn small danger">Withdraw post</button>
                     </form>
                   <?php else: ?>
                     <span class="meta">-</span>

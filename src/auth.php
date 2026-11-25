@@ -101,3 +101,78 @@ function logout_user(): void
 
     session_destroy();
 }
+
+/*
+ * Limit wrong password guesses (needs the login_attempts table from
+ * sql/upgrade_privacy_moderation.sql; without it, a per-browser limit is used).
+ * 5 wrong tries for the same school ID/email, or 60 from the same computer,
+ * lock the login for 15 minutes.
+ */
+const LOGIN_MAX_PER_ID = 5;
+const LOGIN_MAX_PER_IP = 60;
+const LOGIN_LOCK_SECONDS = 900;
+
+function login_throttle_key(string $identifier): string
+{
+    return mb_substr(mb_strtolower(trim($identifier)), 0, 120);
+}
+
+// Seconds the person must still wait (0 = allowed to try).
+function login_throttle_wait(string $identifier): int
+{
+    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    try {
+        $wait = 0;
+        $checks = [
+            ['identifier', login_throttle_key($identifier), LOGIN_MAX_PER_ID],
+            ['ip_address', $ip, LOGIN_MAX_PER_IP],
+        ];
+        foreach ($checks as [$column, $value, $limit]) {
+            $statement = db()->prepare(
+                "SELECT COUNT(*) AS tries, TIMESTAMPDIFF(SECOND, MIN(attempted_at), NOW()) AS age
+                 FROM login_attempts
+                 WHERE $column = :value AND attempted_at > DATE_SUB(NOW(), INTERVAL 15 MINUTE)"
+            );
+            $statement->execute(['value' => $value]);
+            $row = $statement->fetch();
+            if ($row && (int) $row['tries'] >= $limit) {
+                $wait = max($wait, LOGIN_LOCK_SECONDS - (int) $row['age']);
+            }
+        }
+
+        return max(0, $wait);
+    } catch (PDOException $exception) {
+        // Table not created yet: fall back to a limit kept in the session.
+        return max(0, (int) ($_SESSION['login_locked_until'] ?? 0) - time());
+    }
+}
+
+function login_throttle_fail(string $identifier): void
+{
+    try {
+        $insert = db()->prepare('INSERT INTO login_attempts (identifier, ip_address) VALUES (:identifier, :ip)');
+        $insert->execute([
+            'identifier' => login_throttle_key($identifier),
+            'ip' => mb_substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45),
+        ]);
+        // Keep the table small.
+        db()->exec('DELETE FROM login_attempts WHERE attempted_at < DATE_SUB(NOW(), INTERVAL 1 DAY)');
+    } catch (PDOException $exception) {
+        $_SESSION['login_fails'] = (int) ($_SESSION['login_fails'] ?? 0) + 1;
+        if ($_SESSION['login_fails'] >= LOGIN_MAX_PER_ID) {
+            $_SESSION['login_fails'] = 0;
+            $_SESSION['login_locked_until'] = time() + LOGIN_LOCK_SECONDS;
+        }
+    }
+}
+
+function login_throttle_reset(string $identifier): void
+{
+    unset($_SESSION['login_fails'], $_SESSION['login_locked_until']);
+    try {
+        $delete = db()->prepare('DELETE FROM login_attempts WHERE identifier = :identifier');
+        $delete->execute(['identifier' => login_throttle_key($identifier)]);
+    } catch (PDOException $exception) {
+        // Table not created yet: nothing to clear.
+    }
+}

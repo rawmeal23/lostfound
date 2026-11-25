@@ -34,6 +34,7 @@ $form_values = [
     'date' => '',
     'location_note' => '',
     'description' => '',
+    'private_details' => '',
     'kept_at' => '',
 ];
 if ($item !== null) {
@@ -45,6 +46,7 @@ if ($item !== null) {
         'date' => (string) ($type === 'lost' ? $item['date_lost'] : $item['date_found']),
         'location_note' => (string) ($item['location_note'] ?? ''),
         'description' => (string) $item['description'],
+        'private_details' => (string) ($item['private_details'] ?? ''),
         'kept_at' => (string) ($item['kept_at'] ?? ''),
     ];
 }
@@ -68,12 +70,13 @@ if ($item !== null && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 'date' => $form_values['date'],
                 'location_note' => $form_values['location_note'],
                 'description' => $form_values['description'],
+                'private_details' => $form_values['private_details'],
                 'kept_at' => $form_values['kept_at'],
                 'photo_path' => $upload['path'] !== '' ? $upload['path'] : null,
             ]);
         } catch (PDOException $exception) {
             // Most likely sql/upgrade_edit_delete.sql has not been imported yet.
-            $result = ['ok' => false, 'errors' => ['The report could not be saved. Ask the developer to import sql/upgrade_edit_delete.sql.']];
+            $result = ['ok' => false, 'errors' => ['The report could not be saved. Ask the developer to import sql/upgrade_edit_delete.sql and sql/upgrade_privacy_moderation.sql.']];
         }
         if ($result['ok']) {
             flash_set('success', 'Your report was updated.');
@@ -153,9 +156,15 @@ require __DIR__ . '/../templates/header.php';
             </div>
           <?php endif; ?>
           <div class="field full">
-            <label for="description">Description</label>
+            <label for="description"><?= $type === 'found' ? 'Public description (everyone can read this)' : 'Description' ?></label>
             <textarea id="description" name="description" rows="4" required><?= e($form_values['description']) ?></textarea>
           </div>
+          <?php if ($type === 'found'): ?>
+            <div class="field full">
+              <label for="private_details">Private identifying details (only the admin sees this)</label>
+              <textarea id="private_details" name="private_details" rows="3" maxlength="1000"><?= e($form_values['private_details']) ?></textarea>
+            </div>
+          <?php endif; ?>
           <div class="field full">
             <label for="photo">Replace photo (optional, JPG or PNG, maximum 3 MB)</label>
             <?php if (!empty($item['photo_path'])): ?>

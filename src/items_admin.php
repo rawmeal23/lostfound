@@ -3,23 +3,31 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/notifications.php';
+require_once __DIR__ . '/claims.php';
 
 // CHANGE: Load live reports, claimant details, and persistent item history.
 function items_admin_all(): array
 {
     $item_statement = db()->prepare(
-        'SELECT id, type, title, photo_path, date_lost, date_found, status,
-                (type = \'lost\' AND status = \'approved\'
-                 AND date_lost <= DATE_SUB(CURDATE(), INTERVAL 3 MONTH)) AS outcome_eligible
-         FROM items
-         ORDER BY created_at DESC, id DESC'
+        'SELECT i.id, i.type, i.title, i.photo_path, i.date_lost, i.date_found, i.status,
+                i.description, i.private_details, i.location_note, i.kept_at,
+                cat.name AS category, loc.name AS location,
+                poster.full_name AS poster_name, poster.school_id AS poster_school_id,
+                poster.contact_no AS poster_contact, poster.email AS poster_email,
+                (i.type = \'lost\' AND i.status = \'approved\'
+                 AND i.date_lost <= DATE_SUB(CURDATE(), INTERVAL 3 MONTH)) AS outcome_eligible
+         FROM items i
+         LEFT JOIN categories cat ON cat.id = i.category_id
+         LEFT JOIN locations loc ON loc.id = i.location_id
+         LEFT JOIN users poster ON poster.id = i.user_id
+         ORDER BY i.created_at DESC, i.id DESC'
     );
     $item_statement->execute();
     $items = $item_statement->fetchAll();
 
     $claim_statement = db()->prepare(
         'SELECT c.id, c.item_id, c.proof_details, c.status, c.created_at,
-                u.school_id, u.full_name
+                u.school_id, u.full_name, u.contact_no, u.email
          FROM claims c
          INNER JOIN users u ON u.id = c.claimant_id
          ORDER BY c.created_at DESC, c.id DESC'
@@ -223,4 +231,149 @@ function admin_action_count(): int
     $statement->execute();
 
     return (int) $statement->fetchColumn();
+}
+
+/*
+ * The approved claimant did not come to collect the item.
+ * The item goes back to approved (visible and claimable again), the approved
+ * claim is closed as rejected, and the claimant is told. It is written to the history.
+ */
+function item_release_claim(int $item_id, int $admin_id): array
+{
+    $connection = db();
+    $connection->beginTransaction();
+
+    try {
+        $item_statement = $connection->prepare('SELECT status, title FROM items WHERE id = :id FOR UPDATE');
+        $item_statement->execute(['id' => $item_id]);
+        $item = $item_statement->fetch();
+        if (!$item || $item['status'] !== 'claimed') {
+            $connection->rollBack();
+            return ['ok' => false, 'errors' => ['Only items waiting to be returned can be reopened.']];
+        }
+
+        $claim_statement = $connection->prepare(
+            "SELECT id, claimant_id, created_at FROM claims
+             WHERE item_id = :item_id AND status = 'approved' LIMIT 1 FOR UPDATE"
+        );
+        $claim_statement->execute(['item_id' => $item_id]);
+        $claim = $claim_statement->fetch();
+        if (!$claim) {
+            $connection->rollBack();
+            return ['ok' => false, 'errors' => ['No approved claim was found for this item.']];
+        }
+
+        $connection->prepare("UPDATE claims SET status = 'rejected' WHERE id = :id")
+            ->execute(['id' => (int) $claim['id']]);
+        $connection->prepare("UPDATE items SET status = 'approved' WHERE id = :id AND status = 'claimed'")
+            ->execute(['id' => $item_id]);
+
+        $log = $connection->prepare(
+            "INSERT INTO item_logs (item_id, claim_id, actor_user_id, event_type, claim_date, details)
+             VALUES (:item_id, :claim_id, :actor_user_id, 'claim_rejected', :claim_date, :details)"
+        );
+        $log->execute([
+            'item_id' => $item_id,
+            'claim_id' => (int) $claim['id'],
+            'actor_user_id' => $admin_id,
+            'claim_date' => $claim['created_at'],
+            'details' => 'Item was not collected; it is available again',
+        ]);
+        notification_add(
+            $connection,
+            (int) $claim['claimant_id'],
+            'The item "' . $item['title'] . '" was not collected, so your claim was closed and the item is available again.'
+        );
+        $connection->commit();
+
+        return ['ok' => true, 'errors' => []];
+    } finally {
+        if ($connection->inTransaction()) {
+            $connection->rollBack();
+        }
+    }
+}
+
+/*
+ * Counts for the home page and the admin: ['lost' => ['approved' => 3, ...], 'found' => [...]]
+ * Every type and status is always present (0 when there are none).
+ */
+function dashboard_counts(): array
+{
+    $counts = [];
+    foreach (['lost', 'found'] as $type) {
+        foreach (['pending', 'approved', 'claimed', 'returned', 'rejected', 'archived'] as $status) {
+            $counts[$type][$status] = 0;
+        }
+    }
+
+    $statement = db()->query('SELECT type, status, COUNT(*) AS total FROM items GROUP BY type, status');
+    foreach ($statement->fetchAll() as $row) {
+        if (isset($counts[$row['type']][$row['status']])) {
+            $counts[$row['type']][$row['status']] = (int) $row['total'];
+        }
+    }
+
+    return $counts;
+}
+
+/*
+ * The admin removes an APPROVED post (spam, wrong information, not allowed).
+ * The post is archived (not deleted), so the history stays complete, and it
+ * disappears from the site. Pending claims on it are closed and the claimants told.
+ * The person who posted it receives the reason. Written to the history (item_archived).
+ */
+function item_admin_remove(int $item_id, int $admin_id, string $reason): array
+{
+    $reason = trim($reason);
+    if (mb_strlen($reason) < 3 || mb_strlen($reason) > 150) {
+        return ['ok' => false, 'errors' => ['Write a short reason (3 to 150 characters).']];
+    }
+
+    $connection = db();
+    $connection->beginTransaction();
+
+    try {
+        $check = $connection->prepare('SELECT status, user_id, title FROM items WHERE id = :id FOR UPDATE');
+        $check->execute(['id' => $item_id]);
+        $item = $check->fetch();
+        if (!$item || $item['status'] !== 'approved') {
+            $connection->rollBack();
+            return ['ok' => false, 'errors' => ['Only approved posts can be removed.']];
+        }
+
+        $connection->prepare("UPDATE items SET status = 'archived' WHERE id = :id AND status = 'approved'")
+            ->execute(['id' => $item_id]);
+
+        claims_close_pending(
+            $connection,
+            $item_id,
+            $admin_id,
+            $admin_id,
+            'Closed automatically: the post was removed by the admin',
+            'The item "' . $item['title'] . '" was removed by the admin, so your claim was closed.'
+        );
+
+        $log = $connection->prepare(
+            "INSERT INTO item_logs (item_id, actor_user_id, event_type, details)
+             VALUES (:item_id, :actor_user_id, 'item_archived', :details)"
+        );
+        $log->execute([
+            'item_id' => $item_id,
+            'actor_user_id' => $admin_id,
+            'details' => 'Removed by admin: ' . $reason,
+        ]);
+        notification_add(
+            $connection,
+            (int) $item['user_id'],
+            'Your post "' . $item['title'] . '" was removed by the admin. Reason: ' . $reason
+        );
+        $connection->commit();
+
+        return ['ok' => true, 'errors' => []];
+    } finally {
+        if ($connection->inTransaction()) {
+            $connection->rollBack();
+        }
+    }
 }

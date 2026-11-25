@@ -23,6 +23,7 @@ $form_values = [
     'date' => '',
     'location_note' => '',
     'description' => '',
+    'private_details' => '',
     'kept_at' => '',
 ];
 
@@ -37,17 +38,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$upload['ok']) {
         $errors = array_merge($errors, $upload['errors']);
     } else {
-        $result = item_create((int) $user['id'], [
-            'type' => $type,
-            'title' => $form_values['title'],
-            'category_id' => $form_values['category_id'],
-            'location_id' => $form_values['location_id'],
-            'date' => $form_values['date'],
-            'location_note' => $form_values['location_note'],
-            'description' => $form_values['description'],
-            'kept_at' => $form_values['kept_at'],
-            'photo_path' => $upload['path'] !== '' ? $upload['path'] : null,
-        ]);
+        try {
+            $result = item_create((int) $user['id'], [
+                'type' => $type,
+                'title' => $form_values['title'],
+                'category_id' => $form_values['category_id'],
+                'location_id' => $form_values['location_id'],
+                'date' => $form_values['date'],
+                'location_note' => $form_values['location_note'],
+                'description' => $form_values['description'],
+                'kept_at' => $form_values['kept_at'],
+                'private_details' => $form_values['private_details'],
+                'photo_path' => $upload['path'] !== '' ? $upload['path'] : null,
+            ]);
+        } catch (PDOException $exception) {
+            // Most likely sql/upgrade_privacy_moderation.sql has not been imported yet.
+            $result = ['ok' => false, 'errors' => ['The report could not be saved. Ask the developer to import sql/upgrade_privacy_moderation.sql.']];
+        }
         if ($result['ok']) {
             flash_set('success', 'Your report was saved and is waiting for admin review.');
             redirect('browse.php');
@@ -124,9 +131,15 @@ require __DIR__ . '/../templates/header.php';
           </div>
         <?php endif; ?>
         <div class="field full">
-          <label for="description">Description</label>
-          <textarea id="description" name="description" rows="4" required placeholder="Color, brand, marks, and other identifying details"><?= e($form_values['description']) ?></textarea>
+          <label for="description"><?= $type === 'found' ? 'Public description (everyone can read this)' : 'Description' ?></label>
+          <textarea id="description" name="description" rows="4" required placeholder="<?= $type === 'found' ? 'Color, brand, size. Keep serial numbers and special marks for the private box below.' : 'Color, brand, marks, and other identifying details' ?>"><?= e($form_values['description']) ?></textarea>
         </div>
+        <?php if ($type === 'found'): ?>
+          <div class="field full">
+            <label for="private_details">Private identifying details (only the admin sees this)</label>
+            <textarea id="private_details" name="private_details" rows="3" maxlength="1000" placeholder="Serial number, scratches, what is inside, stickers... The admin uses this to check who the real owner is."><?= e($form_values['private_details']) ?></textarea>
+          </div>
+        <?php endif; ?>
         <div class="field full">
           <label for="photo">Photo (JPG or PNG, maximum 3 MB)</label>
           <input type="file" id="photo" name="photo" accept="image/png,image/jpeg">
