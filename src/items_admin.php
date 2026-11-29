@@ -10,7 +10,8 @@ function items_admin_all(): array
 {
     $item_statement = db()->prepare(
         'SELECT i.id, i.type, i.title, i.photo_path, i.date_lost, i.date_found, i.status,
-                i.description, i.private_details, i.location_note, i.kept_at,
+        i.description, i.location_note, i.kept_at,
+        cat.name AS category, loc.name AS location, i.kept_at,
                 cat.name AS category, loc.name AS location,
                 poster.full_name AS poster_name, poster.school_id AS poster_school_id,
                 poster.contact_no AS poster_contact, poster.email AS poster_email,
