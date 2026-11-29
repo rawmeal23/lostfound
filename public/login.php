@@ -51,6 +51,11 @@ require __DIR__ . '/../templates/header.php';
         </div>
         <button class="btn" style="margin-top:16px">Login</button>
       </form>
+      <!-- Forgot password: no reset page, the user is sent to the admin office. -->
+      <details class="forgot">
+        <summary>Forgot password?</summary>
+        <p class="msg show" role="status">Go to the admin office to process your request.</p>
+      </details>
       <p class="meta" style="margin:16px 0 0;text-align:center">No account yet? <a href="register.php">Register here</a>.</p>
     </div>
   </div></section>

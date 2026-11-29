@@ -31,3 +31,14 @@
 
 /* Remove the light gap between this page and the footer */
 .login-page + .site-footer{margin-top:0}
+
+/* ---- Forgot password: click the link to show the message ---- */
+.forgot{margin-top:14px;text-align:center}
+.forgot summary{
+  display:inline-block;cursor:pointer;list-style:none;
+  color:var(--accent-dark);font-weight:600;font-size:.95rem;
+}
+.forgot summary::-webkit-details-marker{display:none}
+.forgot summary:hover{text-decoration:underline}
+.forgot summary:focus-visible{outline:3px solid rgba(30,92,198,.35);outline-offset:3px;border-radius:4px}
+.forgot .msg{margin:12px 0 0;text-align:left}
