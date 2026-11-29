@@ -32,6 +32,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 require __DIR__ . '/../templates/header.php';
 ?>
 <link rel="stylesheet" href="assets/css/login.css">
+<style>
+  /* Styles for this page live here, so this one file is enough (no cached CSS can hide them). */
+
+  /* White card: no colored bar on top */
+  .login-page .panel::before{display:none}
+
+  /* Forgot password: click the link to show the message */
+  .forgot{margin-top:14px;text-align:center}
+  .forgot summary{
+    display:inline-block;cursor:pointer;list-style:none;
+    color:#164a9e;font-weight:600;font-size:.95rem;
+  }
+  .forgot summary::-webkit-details-marker{display:none}
+  .forgot summary:hover{text-decoration:underline}
+  .forgot summary:focus-visible{outline:3px solid rgba(30,92,198,.35);outline-offset:3px;border-radius:4px}
+  .forgot .msg{margin:12px 0 0;text-align:left}
+</style>
 <main class="login-page">
   <div class="page-head"><div class="container"><h1>Campus Login</h1><p>Use your campus account to continue.</p></div></div>
   <section><div class="container" style="max-width:520px">

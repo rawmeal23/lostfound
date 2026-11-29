@@ -100,8 +100,6 @@ body{-webkit-font-smoothing:antialiased}
 
 /* ---- Panels and forms ---- */
 .panel{border-radius:16px;border:1px solid var(--line);position:relative}
-.panel::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;border-radius:16px 16px 0 0;background:linear-gradient(90deg,var(--primary),var(--accent))}
-.login-page .panel::before{display:block}
 input,select,textarea{border-color:#c4d2e8;transition:border-color .15s,box-shadow .15s}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px rgba(30,92,198,.18)}
 label{color:var(--primary-dark)}
